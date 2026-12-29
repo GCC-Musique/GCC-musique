@@ -1325,6 +1325,11 @@ html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
         <button class="btn btn-out2 btn-sm" id="vw-edit" onclick="editFromView()">Modifier</button>
       </div>
     </div>
+    <div id="vw-plan-choice" style="display:none;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px">
+      <span style="font-size:12px;color:var(--smokel)">Planning :</span>
+      <button class="btn btn-out2 btn-sm" id="vw-plan-culte" onclick="togglePlanCulte()">⛪ Culte en cours</button>
+      <button class="btn btn-out2 btn-sm" id="vw-plan-event" onclick="togglePlanEvent()">🎸 Événement musical</button>
+    </div>
     <div id="vw-author" style="font-size:12px;color:var(--smokel);margin-bottom:12px"></div>
     <!-- YouTube thumbnail -->
     <div id="vw-yt-thumb-wrap" style="display:none;margin-bottom:14px">
@@ -2165,7 +2170,7 @@ function printCulte(){
 }
 
 // PICKER
-function openPicker(){reloadCulte();pickerSel=[...(culte.songs||[])];document.getElementById('pk-search').value='';renderPicker();openMo('mo-picker');}
+function openPicker(){window._pkMode=null;reloadCulte();pickerSel=[...(culte.songs||[])];document.getElementById('pk-search').value='';renderPicker();openMo('mo-picker');}
 function renderPicker(){
   reloadSongs();
   const q=(document.getElementById('pk-search').value||'').toLowerCase();
@@ -2306,11 +2311,10 @@ function renderEventActions(){
 }
 
 // Event picker (reuses songs)
-let _eventPickerSel=[];
 function openEventPicker(){
   _initEvent();
   const ev=ls('event')||{};
-  _eventPickerSel=[...(ev.songs||[])];
+  pickerSel=[...(ev.songs||[])];
   document.getElementById('pk-search').value='';
   renderPicker();
   // Temporarily override confirmPicker
@@ -5398,21 +5402,44 @@ addEventListener('online',()=>toast('Connexion rétablie.'));
 })();
 </script>
 <script>
-/* Ajout d'un chant au planning de culte en cours depuis sa fiche */
-function updateCulteBtn(){
+/* Ajout d'un chant au planning (culte ou événement musical) depuis sa fiche */
+function _evSongs(){const ev=ls('event')||{};return Array.isArray(ev.songs)?ev.songs:[];}
+function updateCulteBtn(keepOpen){
   const b=document.getElementById('vw-culte-btn');if(!b)return;
-  reloadCulte();const inList=(culte.songs||[]).includes(viewSongId);
-  b.textContent=inList?'✓ Au programme (retirer)':'➕ Ajouter au planning';
-  b.classList.toggle('btn-gold',inList);b.classList.toggle('btn-out2',!inList);
+  reloadCulte();
+  const inC=(culte.songs||[]).includes(viewSongId), inE=_evSongs().includes(viewSongId);
+  b.textContent=(inC||inE)?'✓ Au planning (gérer)':'➕ Ajouter au planning';
+  b.classList.toggle('btn-gold',inC||inE);b.classList.toggle('btn-out2',!(inC||inE));
+  document.getElementById('vw-plan-culte').textContent=inC?'✓ Culte en cours (retirer)':'⛪ Culte en cours';
+  document.getElementById('vw-plan-event').textContent=inE?'✓ Événement musical (retirer)':'🎸 Événement musical';
+  if(keepOpen!==true)document.getElementById('vw-plan-choice').style.display='none';
 }
 function addToCulte(){
+  const c=document.getElementById('vw-plan-choice');
+  const open=c.style.display==='none';
+  updateCulteBtn();
+  c.style.display=open?'flex':'none';
+}
+function togglePlanCulte(){
   reloadCulte();
   if(!Array.isArray(culte.songs))culte.songs=[];
   if(culte.validated){showToast('Le programme est validé : rouvrez-le dans « Planification de culte » pour le modifier.');return;}
   const i=culte.songs.indexOf(viewSongId);
-  if(i>=0){culte.songs.splice(i,1);ss('culte',culte);showToast('Chant retiré du programme.');}
-  else{culte.songs.push(viewSongId);ss('culte',culte);showToast('Ajouté au programme ('+culte.songs.length+' chant'+(culte.songs.length>1?'s':'')+').');}
+  if(i>=0)culte.songs.splice(i,1);else culte.songs.push(viewSongId);
+  ss('culte',culte);
+  showToast(i>=0?'Chant retiré du culte.':'Ajouté au culte ('+culte.songs.length+' chant'+(culte.songs.length>1?'s':'')+').');
   try{renderCulte();}catch(e){}
+  updateCulteBtn();
+}
+function togglePlanEvent(){
+  _initEvent();
+  const ev=ls('event')||{};
+  if(!Array.isArray(ev.songs))ev.songs=[];
+  const i=ev.songs.indexOf(viewSongId);
+  if(i>=0)ev.songs.splice(i,1);else ev.songs.push(viewSongId);
+  ss('event',ev);
+  showToast(i>=0?'Chant retiré de l\'événement.':'Ajouté à l\'événement ('+ev.songs.length+' chant'+(ev.songs.length>1?'s':'')+').');
+  try{renderEventSongs();renderEventActions();}catch(e){}
   updateCulteBtn();
 }
 </script>
