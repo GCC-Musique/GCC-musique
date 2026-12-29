@@ -2357,8 +2357,9 @@ function renderEventSongs(){
   list.innerHTML=ev.songs.map((id,i)=>{
     const s=songs.find(x=>x.id===id);if(!s)return'';
     const leadVal=leads[id]||'';
-    return`<div class="culte-s" style="flex-wrap:wrap">
-      <div class="culte-num">${i+1}</div>
+    return`<div class="culte-s" style="flex-wrap:wrap" data-idx="${i}" data-id="${id}"
+      draggable="true" ondragstart="onEventDragStart(event,${i})" ondragover="onEventDragOver(event,${i})" ondrop="onEventDrop(event,${i})" ondragleave="onDragLeave(event)" ondragend="onEventDragEnd()">
+      <div class="culte-num" style="cursor:grab">≡ ${i+1}</div>
       <div class="culte-info" style="cursor:pointer;flex:1;min-width:0" onclick="viewSong('${s.id}')">
         <div class="culte-st" style="color:var(--ink2)">${esc(s.title)}</div>
         <div class="culte-sm">${[s.category,s.key,s.ref?'N°'+s.ref:'',s.author?'✍ '+s.author:''].filter(Boolean).join(' · ')}</div>
@@ -2372,13 +2373,11 @@ function renderEventSongs(){
       </div>
     </div>`;
   }).join('');
-  // Set lead values
-  setTimeout(()=>{
-    ev.songs.forEach(id=>{
-      const sels=document.querySelectorAll(`#event-song-list .lead-select`);
-      // Match by position in list
-    });
-  },0);
+  // Restaurer le lead choisi pour chaque chant
+  list.querySelectorAll('.culte-s').forEach(row=>{
+    const sel=row.querySelector('.lead-select');
+    if(sel) sel.value=leads[row.dataset.id]||'';
+  });
 }
 
 function setEventLead(songId,memberId){
@@ -4199,6 +4198,33 @@ function onDrop(e,targetIdx){
   arr.splice(targetIdx,0,moved);
   ss('culte',culte);renderCulte();
   dragSrcIdx=null;
+}
+
+// ===== DRAG & DROP (événement musical) =====
+let eventDragSrcIdx=null;
+function onEventDragStart(e,idx){
+  eventDragSrcIdx=idx;
+  e.currentTarget.classList.add('dragging');
+  e.dataTransfer.effectAllowed='move';
+  e.dataTransfer.setData('text/plain',String(idx));
+}
+function onEventDragOver(e,idx){
+  if(eventDragSrcIdx===null)return;
+  onDragOver(e,idx);
+}
+function onEventDragEnd(){
+  eventDragSrcIdx=null;
+  document.querySelectorAll('.culte-s').forEach(el=>el.classList.remove('dragging','drag-over-item'));
+}
+function onEventDrop(e,targetIdx){
+  e.preventDefault();
+  const from=eventDragSrcIdx;
+  onEventDragEnd();
+  if(from===null||from===targetIdx)return;
+  const ev=ls('event')||{};
+  const [moved]=ev.songs.splice(from,1);
+  ev.songs.splice(targetIdx,0,moved);
+  ss('event',ev);renderEventSongs();
 }
 
 // ===== PDF EXPORT =====
